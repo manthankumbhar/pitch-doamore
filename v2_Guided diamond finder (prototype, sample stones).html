@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guided diamond finder (prototype, sample stones)</title>
+<meta name="claude:search" content="A clickable prototype of a guided oval diamond finder. The visitor sets a budget and picks what matters most, and it shows three sample stones with the trade-off between them in one plain sentence. Uses made-up sample stones, not real inventory, and includes a sortable list of all the sample stones. Similar to a diamond picker or buying-assistant tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#eef3f8;--surface:#ffffff;--ink:#101b2d;--muted:#51607a;--line:#d3dce8;--accent:#0b6e8a;--accent-ink:#ffffff;--tint:#dff0f5;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;--sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1522;--surface:#142234;--ink:#e7eef6;--muted:#9fb0c6;--line:#27384e;--accent:#5cc3de;--accent-ink:#06202a;--tint:#173243;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1522;--surface:#142234;--ink:#e7eef6;--muted:#9fb0c6;--line:#27384e;--accent:#5cc3de;--accent-ink:#06202a;--tint:#173243;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5}
+main{max-width:980px;margin:0 auto;padding:32px 20px 48px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 10px;letter-spacing:-.01em}
+.lede{color:var(--muted);max-width:60ch;margin:0 0 28px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:24px}
+.row{display:flex;flex-wrap:wrap;gap:24px 40px}
+.field{flex:1 1 280px;min-width:0}
+.field>label,.field>.lab{display:block;font-weight:600;margin-bottom:8px}
+.budget{font-family:var(--serif);font-size:30px;font-weight:600;margin-bottom:4px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.chip:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card.top{border:2px solid var(--accent)}
+.tag{font-weight:600;color:var(--accent);font-size:14px}
+.stone{height:96px;display:flex;align-items:center;justify-content:center;background:var(--tint);border-radius:10px}
+.spec{font-family:var(--serif);font-size:24px;font-weight:600;line-height:1.2}
+.meta{color:var(--muted);font-size:14px}
+.price{font-size:20px;font-weight:600}
+.why{margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:15px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.note{color:var(--muted);font-size:13px;margin-top:24px}
+a{color:var(--accent)}
+.browse{margin:16px 0 0}
+.tblwrap{padding:0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:420px}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line)}
+th:last-child,td:last-child{text-align:right}
+.sortbtn{font:inherit;font-weight:600;background:none;border:0;color:var(--ink);cursor:pointer;padding:0}
+.sortbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+tr.over td{color:var(--muted);opacity:.6}
+</style>
+</head>
+<body>
+<main>
+  <div id="viewFinder">
+  <h1>Find your oval diamond without becoming an expert</h1>
+  <p class="lede">Set a budget and tell us what matters most. We’ll show three stones and what you give up with each one.</p>
+
+  <section class="panel" aria-label="Your preferences">
+    <div class="row">
+      <div class="field">
+        <label for="budget">Budget</label>
+        <div class="budget" id="budgetOut" aria-live="polite"></div>
+        <input type="range" id="budget" min="2000" max="10000" step="100" value="5000">
+      </div>
+      <div class="field">
+        <span class="lab" id="priLab">What matters most?</span>
+        <div class="chips" role="group" aria-labelledby="priLab" id="chips"></div>
+        <p class="hint" id="priHint"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+  <p class="browse"><a href="#stones">Browse all 25 sample stones</a></p>
+  <p class="note">Prototype with 25 made-up oval stones for illustration. These are not Do Amore inventory, grades or prices.</p>
+  </div>
+  <div id="viewStones" hidden>
+    <p><a href="#finder">Back to the finder</a></p>
+    <h1>All 25 sample stones</h1>
+    <p class="lede">Every stone the finder chooses from. Select a column heading to sort.</p>
+    <div class="panel tblwrap"><table id="tbl"></table></div>
+    <p class="note" id="tblNote"></p>
+    <p class="note">Prototype with 25 made-up oval stones for illustration. These are not Do Amore inventory, grades or prices.</p>
+  </div>
+</main>
+<script>
+(function(){
+  var COL="JIHGF", CLA=["SI1","VS2","VS1"];
+  var STONES=[
+    {id:1,ct:0.90,c:"H",cl:"VS2",lab:"GIA",p:3200},{id:2,ct:1.00,c:"G",cl:"VS2",lab:"GIA",p:4900},
+    {id:3,ct:1.00,c:"H",cl:"SI1",lab:"IGI",p:3600},{id:4,ct:1.01,c:"F",cl:"VS1",lab:"GIA",p:6400},
+    {id:5,ct:1.20,c:"I",cl:"SI1",lab:"IGI",p:4800},{id:6,ct:1.20,c:"H",cl:"VS2",lab:"GIA",p:6900},
+    {id:7,ct:0.80,c:"G",cl:"VS1",lab:"GIA",p:3000},{id:8,ct:1.50,c:"J",cl:"SI1",lab:"IGI",p:6500},
+    {id:9,ct:1.50,c:"H",cl:"VS2",lab:"GIA",p:9800},{id:10,ct:0.70,c:"F",cl:"VS2",lab:"IGI",p:2200},
+    {id:11,ct:1.10,c:"H",cl:"VS1",lab:"GIA",p:6000},{id:12,ct:0.95,c:"G",cl:"SI1",lab:"GIA",p:3400},
+    {id:13,ct:0.75,c:"H",cl:"SI1",lab:"IGI",p:2400},{id:14,ct:0.85,c:"I",cl:"VS2",lab:"IGI",p:2700},
+    {id:15,ct:1.00,c:"F",cl:"VS2",lab:"GIA",p:5600},{id:16,ct:1.05,c:"I",cl:"VS1",lab:"IGI",p:4300},
+    {id:17,ct:1.10,c:"G",cl:"SI1",lab:"IGI",p:4700},{id:18,ct:1.25,c:"G",cl:"VS2",lab:"GIA",p:7800},
+    {id:19,ct:1.30,c:"I",cl:"VS2",lab:"IGI",p:5500},{id:20,ct:1.40,c:"H",cl:"SI1",lab:"GIA",p:7200},
+    {id:21,ct:1.50,c:"G",cl:"VS1",lab:"GIA",p:9900},{id:22,ct:1.60,c:"I",cl:"SI1",lab:"IGI",p:7400},
+    {id:23,ct:1.70,c:"H",cl:"VS2",lab:"IGI",p:9400},{id:24,ct:2.00,c:"J",cl:"SI1",lab:"IGI",p:9900},
+    {id:25,ct:1.15,c:"J",cl:"VS2",lab:"IGI",p:3800}
+  ];
+  var PRI={
+    sparkle:{name:"Sparkle and clarity",hint:"Favours higher colour and clarity grades.",w:{q:.6,s:.15,v:.15,l:.1}},
+    size:{name:"Size",hint:"Favours the largest stone that fits your budget.",w:{q:.2,s:.55,v:.15,l:.1}},
+    price:{name:"Price",hint:"Favours the lowest price that still looks good.",w:{q:.25,s:.15,v:.5,l:.1}},
+    cert:{name:"Trusted certificate",hint:"Favours GIA-graded stones.",w:{q:.25,s:.15,v:.15,l:.45}}
+  };
+  var pri="sparkle", budget=5000;
+  var $=function(i){return document.getElementById(i)};
+  var money=function(n){return "$"+Math.round(n).toLocaleString("en-US")};
+  function qual(s){return (COL.indexOf(s.c)/4+CLA.indexOf(s.cl)/2)/2}
+  function score(s){
+    var w=PRI[pri].w;
+    return w.q*qual(s)+w.s*((s.ct-0.7)/1.3)+w.v*(1-s.p/budget)+w.l*(s.lab==="GIA"?1:0.5);
+  }
+  function tradeoff(s,b){
+    var parts=[], dp=s.p-b.p, dc=s.ct-b.ct, dcol=COL.indexOf(s.c)-COL.indexOf(b.c), dcl=CLA.indexOf(s.cl)-CLA.indexOf(b.cl);
+    parts.push(dp<0?"Saves "+money(-dp):"Costs "+money(dp)+" more");
+    if(Math.abs(dc)>=0.05)parts.push((dc>0?"+":"−")+Math.abs(dc).toFixed(2)+" ct");
+    var t=parts.join(", ")+" than your best match.";
+    var notes=[];
+    if(dcol===-1)notes.push("One colour step lower, which is hard to spot face-up, especially in yellow or rose gold.");
+    else if(dcol<=-2)notes.push("Two or more colour steps lower, so a faint warmth may show in white metal.");
+    else if(dcol>0)notes.push("Whiter colour.");
+    if(dcl<0)notes.push(s.cl+" instead of "+b.cl+": often still clean to the eye, so check the stone video.");
+    else if(dcl>0)notes.push("Cleaner clarity ("+s.cl+").");
+    return t+" "+notes.join(" ");
+  }
+  function stoneSvg(ct){
+    var rx=14+ct*14, ry=Math.min(rx*1.35,56), cx=50, cy=60;
+    var lines="";
+    for(var i=0;i<8;i++){var a=i*Math.PI/4;lines+='<line x1="'+cx+'" y1="'+cy+'" x2="'+(cx+rx*Math.cos(a)).toFixed(1)+'" y2="'+(cy+ry*Math.sin(a)).toFixed(1)+'"/>'}
+    return '<svg viewBox="0 0 100 120" width="64" height="77" role="img" aria-label="Stone drawn to relative size" style="stroke:var(--accent);fill:none;stroke-width:1.5"><ellipse cx="'+cx+'" cy="'+cy+'" rx="'+rx.toFixed(1)+'" ry="'+ry.toFixed(1)+'" style="fill:var(--surface)"/><ellipse cx="'+cx+'" cy="'+cy+'" rx="'+(rx*0.5).toFixed(1)+'" ry="'+(ry*0.5).toFixed(1)+'"/>'+lines+'</svg>';
+  }
+  function card(label,s,why,top){
+    return '<article class="card'+(top?' top':'')+'"><span class="tag">'+label+'</span><div class="stone">'+stoneSvg(s.ct)+'</div>'
+      +'<div class="spec">'+s.ct.toFixed(2)+' ct oval</div><div class="meta">Colour '+s.c+' · Clarity '+s.cl+' · '+s.lab+' · Excellent cut</div>'
+      +'<div class="price">'+money(s.p)+'</div><p class="why">'+why+'</p></article>';
+  }
+  function render(){
+    $("budgetOut").textContent=money(budget);
+    $("priHint").textContent=PRI[pri].hint;
+    var ok=STONES.filter(function(s){return s.p<=budget});
+    var out=$("results");
+    if(!ok.length){out.innerHTML='<div class="panel empty">No sample stones at this budget. Raise it to $2,200 or more to see options.</div>';return}
+    ok.sort(function(a,b){return score(b)-score(a)});
+    var best=ok[0], rest=ok.slice(1);
+    var cheaper=rest.filter(function(s){return s.p<=best.p*0.92&&qual(s)>=qual(best)-0.25}).sort(function(a,b){return a.p-b.p});
+    if(!cheaper.length)cheaper=rest.filter(function(s){return s.p<best.p}).sort(function(a,b){return a.p-b.p});
+    var val=cheaper[0]||null;
+    var bigger=rest.filter(function(s){return s!==val&&s.ct>best.ct}).sort(function(a,b){return b.ct-a.ct||a.p-b.p})[0]||null;
+    var html='<div class="cards">'+card("Best match",best,"Fits your "+money(budget)+" budget and leans toward "+PRI[pri].name.toLowerCase()+".",true);
+    if(val)html+=card("Best value",val,tradeoff(val,best),false);
+    if(bigger)html+=card("Biggest look",bigger,tradeoff(bigger,best),false);
+    out.innerHTML=html+"</div>";
+  }
+  var chips=$("chips");
+  Object.keys(PRI).forEach(function(k){
+    var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=PRI[k].name;
+    b.setAttribute("aria-pressed",k===pri?"true":"false");
+    b.addEventListener("click",function(){pri=k;Array.prototype.forEach.call(chips.children,function(c){c.setAttribute("aria-pressed","false")});b.setAttribute("aria-pressed","true");render()});
+    chips.appendChild(b);
+  });
+  $("budget").addEventListener("input",function(e){budget=+e.target.value;render()});
+  var sortKey="p", sortDir=1;
+  var COLS=[["ct","Carat"],["c","Colour"],["cl","Clarity"],["lab","Certificate"],["p","Price"]];
+  function sortVal(s,k){return k==="c"?COL.indexOf(s.c):k==="cl"?CLA.indexOf(s.cl):s[k]}
+  function renderTable(){
+    var rows=STONES.slice().sort(function(a,b){var x=sortVal(a,sortKey),y=sortVal(b,sortKey);return (x<y?-1:x>y?1:a.p-b.p)*sortDir});
+    var h="<thead><tr>"+COLS.map(function(c){var on=c[0]===sortKey;return '<th scope="col" aria-sort="'+(on?(sortDir>0?"ascending":"descending"):"none")+'"><button type="button" class="sortbtn" data-k="'+c[0]+'">'+c[1]+(on?(sortDir>0?" ↑":" ↓"):"")+'</button></th>'}).join("")+"</tr></thead>";
+    var b="<tbody>"+rows.map(function(s){return '<tr'+(s.p>budget?' class="over"':'')+'><td>'+s.ct.toFixed(2)+' ct</td><td>'+s.c+'</td><td>'+s.cl+'</td><td>'+s.lab+'</td><td>'+money(s.p)+'</td></tr>'}).join("")+"</tbody>";
+    $("tbl").innerHTML=h+b;
+    $("tblNote").textContent="Greyed rows are above your current budget of "+money(budget)+".";
+  }
+  $("tbl").addEventListener("click",function(e){
+    var k=e.target.getAttribute&&e.target.getAttribute("data-k");if(!k)return;
+    if(k===sortKey)sortDir=-sortDir;else{sortKey=k;sortDir=1}
+    renderTable();var nb=document.querySelector('.sortbtn[data-k="'+k+'"]');if(nb)nb.focus();
+  });
+  function route(){var v=location.hash==="#stones";$("viewFinder").hidden=v;$("viewStones").hidden=!v;if(v)renderTable();window.scrollTo(0,0)}
+  window.addEventListener("hashchange",route);
+  route();
+  render();
+})();
+</script>
+</body>
+</html>
